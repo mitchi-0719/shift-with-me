@@ -1,0 +1,10 @@
+schema: spec-driven
+
+context: |
+  Project: ShiftWithMe (shiftwithme.39panda.dev / mcp.shiftwithme.39panda.dev)
+  Stack: Vite+ (vp), pnpm monorepo (apps/web, apps/mcp, packages/domain), @cloudflare/vite-plugin, React SPA/PWA, Hono, Cloudflare D1 (SQLite) + Drizzle, Better Auth (Google login only), Cron Triggers, workers-oauth-provider (KV), stateless Streamable HTTP MCP (createMcpHandler) via Service Binding RPC.
+  Language: ja
+  All artifacts must be written in ja.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  See openspec/project.md for the full architecture and scope summary.
+skillsScope: project
