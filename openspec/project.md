@@ -19,23 +19,41 @@ Void SDK は採用せず、Cloudflare 標準の Worker 分離構成と **Vite+ (
 | パッケージ/モノレポ | pnpm workspace（`apps/web`, `apps/mcp`, `packages/domain`） |
 | ツールチェーン | Vite+ (`vp`): Vite / Rolldown / Vitest / Oxlint / Oxfmt / Vite Task |
 | 言語・検証 | TypeScript strict + Zod による外部入力のランタイム検証 |
-| Worker A（本体） | `shiftwithme.39panda.dev` / `@cloudflare/vite-plugin` + React SPA/PWA + Hono + Cron Triggers + Named `WorkerEntrypoint`（RPC 公開） |
+| フロントエンド | React 19 + TanStack Router（型安全ファイルベース）+ TanStack Query（キャッシュ同期・API差し替え境界）+ Tailwind CSS v4 + shadcn/ui スタイル共通 UI + Lucide React + Recharts |
+| Worker A（本体） | `shiftwithme.39panda.dev` / `@cloudflare/vite-plugin` + React SPA/PWA + Hono（**Hono RPC `hc<AppType>`**）+ Drizzle ORM + Cron Triggers + Named `WorkerEntrypoint`（RPC 公開） |
 | Worker B（MCP/OAuth） | `mcp.shiftwithme.39panda.dev` / Cloudflare `workers-oauth-provider`（専用 KV）+ stateless Streamable HTTP（`createMcpHandler`）→ Service Binding RPC 経由で Worker A を呼び出し |
 | データベース | Cloudflare D1（SQLite）+ Drizzle ORM（複合 FK・CHECK・SQLite トリガー・`atomic batch` を直接制御） |
 | Web 認証 | Better Auth（**Google ログイン単体**）。Google Calendar OAuth 認可とは完全分離 |
-| 外部連携 | Google Calendar API（`calendar.app.created`、片方向同期・Outbox + Cron 再試行）、Remote MCP（Muse 最優先） |
+| 外部連携 | Google Calendar API（既存カレンダー選択または専用カレンダー作成、色同期 3 モード、片方向同期・Outbox + Cron 再試行）、Remote MCP（Muse 最優先） |
 
 ### モノレポ構成方針
 
 ```text
 shift-with-me/
 ├── apps/
-│   ├── web/              # Worker A: React SPA/PWA + Hono API + Better Auth + D1 + Cron + WorkerEntrypoint
+│   ├── web/              # Worker A: React SPA/PWA + Hono RPC API + Better Auth + D1 + Drizzle + Cron + WorkerEntrypoint
+│   │   └── src/
+│   │       ├── app/          # Router・QueryClientProvider・レスポンシブShell（モバイル下部タブ / PCサイドバー）
+│   │       ├── routes/       # TanStack Router の薄型ルート定義（features/*/pages/ を呼ぶのみ）
+│   │       ├── features/     # 関心分離ドメイン単位（auth, workplaces, shifts, payroll, integrations）
+│   │       │   └── <domain>/ # api/（TanStack Queryフック）, components/, pages/
+│   │       └── shared/       # api/（ApiClient境界 + mockClient → 将来 Hono RPC httpClient）, ui/, lib/
 │   └── mcp/              # Worker B: workers-oauth-provider + KV + createMcpHandler (Service Binding RPC)
 ├── packages/
-│   └── domain/           # 共有型・Zodスキーマ・給与計算エンジン（純粋関数）・祝日判定
+│   └── domain/           # 共有型・Zodスキーマ・給与計算エンジン（純粋関数）・祝日判定・定期展開
 └── openspec/             # 仕様の正本（specs/）および段階別変更提案（changes/）
 ```
+
+### モバイル最適 UI・ナビゲーション方針
+
+- 4 タブ構成：**カレンダー（`/` ホーム）**・**給与（`/payroll`）**・**勤務先（`/workplaces`）**・**設定（`/settings`）**（ユーザー切替 UI は設けない）。
+- カレンダーの日付タップで即座にボトムシート型シフト設定モーダルが開き、シフトボードを参考にしたワンタップパターンバー・休憩チップ・連続タップの「まとめ入力」モードを提供する。
+- Google Calendar 接続時は接続先カレンダーの選択・新規作成ができ、勤務先デフォルトおよび個別シフト単位で 3 つの色同期モード（カレンダー既定色 / GCal 予定色 `colorId` 変更 / アプリ内のみ変更）を切り替えられる。
+
+### FE → BE（Hono RPC + Drizzle）移行方針
+
+- フロントエンドの各 `features/*/api/` は必ず `apps/web/src/shared/api/client.ts` の `ShiftWithMeApiClient` インターフェース経由でデータを取得・更新する。
+- 初期段階は `localStorage` 永続化＋`packages/domain` の本物給与計算エンジンを使う `mock-client.ts` で動作させ、BE（Hono + Drizzle + D1）実装後は **Hono RPC（`hc<AppType>`）を用いた `http-client.ts` へ 1 箇所差し替える**ことで各 feature の画面・フックをそのまま本番接続する。
 
 ### 環境構成
 

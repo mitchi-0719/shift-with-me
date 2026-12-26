@@ -2,17 +2,38 @@
 
 ## Purpose
 
-Google ログインから独立した Google Calendar OAuth（`calendar.app.created`）によるアプリ専用カレンダーへの片方向同期、Outbox パターン（D1 `atomic batch` + Cron 再試行）、ETag/lease/削除墓標による整合性保証、および金額・通知の初期方針を定義する。
+Google ログインから独立した Google Calendar OAuth による接続先カレンダーの選択（または専用カレンダーの新規作成）と片方向同期、3 モードの色同期（カレンダー既定色 / GCal 予定色変更 / アプリ内のみ変更）、Outbox パターン（D1 `atomic batch` + Cron 再試行）、ETag/lease/削除墓標による整合性保証、および金額・通知の初期方針を定義する。
 
 ## Requirements
 
-### Requirement: 独立 OAuth とアプリ専用カレンダーへの片方向同期
-システムは Google ログインとは独立した OAuth 認可（最小スコープ `calendar.app.created`）で利用者ごとに専用カレンダーを作成し、ShiftWithMe を正本とする**片方向同期**のみを行う。Google Calendar 側での編集・削除をアプリ側のシフトや給与計算へ逆反映しては MUST ならない。
+### Requirement: 独立 OAuth と接続先カレンダー選択・片方向同期
+システムは Google ログインとは独立した OAuth 認可（必要スコープ: `calendar.calendarlist.readonly` および `calendar.events` 等、専用カレンダー新規作成のみを使う場合は `calendar.app.created`）で、ユーザーが既存の Google Calendar から同期先を選択するか、ShiftWithMe 専用カレンダーを新規作成 MUST できる。同期は ShiftWithMe を正本とする**片方向同期**のみとし、Google Calendar 側での編集・削除をアプリ側のシフトや給与計算へ逆反映しては MUST ならない。
+
+#### Scenario: ユーザーが同期先の Google Calendar を選択して切り替える
+- **GIVEN** Google Calendar 連携が有効で、複数のカレンダー候補が存在する
+- **WHEN** 設定画面で同期先カレンダーを変更する
+- **THEN** 選択したカレンダーの ID・名称・デフォルト色が保存され、以降の同期および既定色表示に反映される
 
 #### Scenario: ユーザーが Google Calendar でシフト予定を手動変更する
-- **GIVEN** シフト S が専用カレンダーへ同期済みである
+- **GIVEN** シフト S が接続先カレンダーへ同期済みである
 - **WHEN** ユーザーが Google Calendar 上でそのイベントの時間を変更する
 - **THEN** ShiftWithMe のシフト S および見込み給与は変更されない
+
+### Requirement: 同期時の色設定 3 モードとシフト単位の上書き
+システムは勤務先デフォルトおよび個別シフト単位の上書きとして、以下の 3 つの色同期モードを提供 MUST する。既定値は `calendar_default`（接続中 Google Calendar の色をデフォルト使用）とする。
+1. `calendar_default`: 接続中 Google Calendar のデフォルト色を表示し、同期時にイベント `colorId` を送らず GCal 側の予定色を変更しない。
+2. `google_event_color`: Google Calendar 公式イベントカラー（`colorId` 1〜11）から選択し、アプリ内表示と GCal 側イベント `colorId` の両方を変更する。
+3. `app_only`: GCal 側の予定色は変更せず（`colorId` を送らない）、ShiftWithMe アプリ内の表示色のみを変更する。
+
+#### Scenario: GCal 側の色を変えずにアプリ内のみ色を変える
+- **GIVEN** 勤務先またはシフトの色同期モードが `app_only`（アプリ色 `#0f766e`）に設定されている
+- **WHEN** シフトを表示・同期する
+- **THEN** アプリ内カレンダーでは `#0f766e` で表示され、Google Calendar 同期リクエストには `colorId` が含まれない
+
+#### Scenario: 個別シフトで Google Calendar 側の予定色を変更する
+- **GIVEN** 勤務先の既定色同期モードが `calendar_default` である
+- **WHEN** 特定シフトのみ `google_event_color`（`colorId = "11"`）で上書きする
+- **THEN** 当該シフトのみアプリ表示および Google Calendar 同期の `colorId` にトマト色（`11`）が適用される
 
 ### Requirement: 同期対象イベントとプライバシー・通知方針
 システムは「1 シフト = 1 イベント」および「1 給与期間 = 1 給料予定日終日イベント」を専用カレンダーへ同期 MUST する。イベントのタイトル・説明欄には勤務先名など最小限の識別情報のみを載せ、**給与金額・時給・個人メモを含めては MUST ならない**。給料日通知（Google Calendar の popup 通知および PWA Web Push 通知）は初期スコープ外とし、イベントに通知設定を付与 MUST しない。

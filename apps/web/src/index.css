@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@layer base {
+  :root { background: #f7f7f5; --tab-bar-height: calc(3.0625rem + env(safe-area-inset-bottom)); font-family: "Inter", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif; }
+  button:not(:disabled), select:not(:disabled) { cursor: pointer; }
+  :focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+  input, select, textarea { font-size: max(1rem, 1em); min-height: 44px; }
+  input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: #be123c; }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { background: rgb(24 24 27 / 42%); overflow: hidden; overscroll-behavior: contain; }
+}
+@layer components {
+  .field {
+    @apply grid grid-cols-[minmax(0,1fr)] content-start gap-1.5 text-sm font-medium text-stone-700;
+  }
+  .control {
+    @apply min-w-0 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-stone-900;
+  }
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-zinc-900;
+  }
+  .section-title {
+    @apply text-base font-bold text-zinc-900;
+  }
+}

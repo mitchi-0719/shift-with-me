@@ -1,0 +1,14 @@
+{
+  "name": "shiftwithme",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @shiftwithme/web dev",
+    "build": "pnpm --filter @shiftwithme/domain build && pnpm --filter @shiftwithme/web build",
+    "test": "pnpm --filter @shiftwithme/domain test",
+    "typecheck": "pnpm --filter @shiftwithme/domain typecheck && pnpm --filter @shiftwithme/web typecheck",
+    "check": "pnpm --filter @shiftwithme/web check"
+  },
+  "packageManager": "pnpm@12.30.1"
+}
